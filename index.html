@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4f6fb" />
+    <title>XML a PDF | Documentos tributarios</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <main class="app-shell">
+      <nav class="navbar" aria-label="Navegación principal">
+        <a class="brand" href="#inicio" aria-label="XML a PDF, inicio"><span class="brand-mark">X</span> XML <span>a PDF</span></a>
+        <div class="nav-links">
+          <a href="#como-funciona">Cómo funciona</a>
+          <a href="#convertidor">Convertidor</a>
+        </div>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Activar modo oscuro" aria-pressed="false">
+          <span id="themeIcon" aria-hidden="true">☾</span>
+          <span id="themeLabel">Modo oscuro</span>
+        </button>
+      </nav>
+
+      <header class="hero" id="inicio">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot"></span> CONVERSOR DE DOCUMENTOS</p>
+          <h1>De XML a PDF,<br /><span>sin complicaciones.</span></h1>
+          <p class="hero-description">Convierte tus facturas y documentos tributarios XML en documentos claros, ordenados y listos para guardar o imprimir.</p>
+        </div>
+        <div class="hero-mark" aria-hidden="true">
+          <div class="file-icon"><span>XML</span><i></i><i></i><i></i></div>
+          <div class="mark-arrow">↓</div>
+          <div class="pdf-icon">PDF</div>
+        </div>
+      </header>
+
+      <section class="how-it-works" id="como-funciona" aria-labelledby="howTitle">
+        <div class="how-heading">
+          <p class="step-label">SENCILLO Y RÁPIDO</p>
+          <h2 id="howTitle">¿Cómo funciona?</h2>
+          <p>Tus documentos, listos para guardar en solo tres pasos.</p>
+        </div>
+        <div class="how-steps">
+          <article class="how-step">
+            <span class="step-number">01</span>
+            <h3>Importa tu XML</h3>
+            <p>Pega el contenido o carga tu archivo desde el dispositivo.</p>
+          </article>
+          <article class="how-step">
+            <span class="step-number">02</span>
+            <h3>Genera el documento</h3>
+            <p>Revisa los datos de tus facturas organizados y claros.</p>
+          </article>
+          <article class="how-step">
+            <span class="step-number">03</span>
+            <h3>Guarda como PDF</h3>
+            <p>Exporta tus documentos listos para guardar o imprimir.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="workspace" id="convertidor" aria-labelledby="uploadTitle">
+        <div class="section-heading">
+          <div>
+            <p class="step-label">PASO 1</p>
+            <h2 id="uploadTitle">Añade tu XML</h2>
+            <p>Elige cómo quieres importar tus documentos.</p>
+          </div>
+          <span class="private-note"><span aria-hidden="true">◈</span> El procesamiento se realiza en tu navegador</span>
+        </div>
+
+        <div class="input-grid">
+          <section class="input-panel paste-panel" aria-labelledby="pasteTitle">
+            <div class="panel-heading">
+              <span class="panel-icon" aria-hidden="true">&lt;/&gt;</span>
+              <div>
+                <h3 id="pasteTitle">Pegar código XML</h3>
+                <p>Copia y pega el contenido completo</p>
+              </div>
+            </div>
+            <label class="visually-hidden" for="xmlInput">Código XML de las facturas</label>
+            <textarea id="xmlInput" spellcheck="false" placeholder="Pega aquí el código XML...&#10;&#10;Puedes incluir uno o varios documentos DTE."></textarea>
+            <div class="panel-footer">
+              <span id="inputStatus" aria-live="polite">Esperando contenido XML</span>
+              <button class="text-button" id="clearInput" type="button">Limpiar</button>
+            </div>
+          </section>
+
+          <section class="input-panel file-panel" aria-labelledby="fileTitle">
+            <div class="panel-heading">
+              <span class="panel-icon file-panel-icon" aria-hidden="true">↑</span>
+              <div>
+                <h3 id="fileTitle">Cargar archivo</h3>
+                <p>Selecciona un archivo con extensión .xml</p>
+              </div>
+            </div>
+            <label class="drop-zone" for="xmlFile" id="dropZone">
+              <span class="upload-symbol" aria-hidden="true">↑</span>
+              <strong>Arrastra tu archivo aquí</strong>
+              <span>o <em>búscalo en tu dispositivo</em></span>
+              <small>Solo archivos XML</small>
+            </label>
+            <input id="xmlFile" type="file" accept=".xml,text/xml,application/xml" />
+            <p class="file-name" id="fileName" aria-live="polite">Ningún archivo seleccionado</p>
+          </section>
+        </div>
+
+        <div class="generate-row">
+          <p>Compatible con documentos electrónicos DTE en formato XML.</p>
+          <button class="primary-button" id="generatePdf" type="button">
+            <span aria-hidden="true">✦</span> Generar documentos
+          </button>
+        </div>
+        <p class="error-message" id="errorMessage" role="alert" hidden></p>
+      </section>
+
+      <section class="results" id="results" aria-live="polite" hidden>
+        <div class="results-heading">
+          <div>
+            <p class="step-label">PASO 2</p>
+            <h2>Documentos listos</h2>
+            <p id="resultSummary">Revisa los documentos antes de exportarlos.</p>
+          </div>
+          <button class="primary-button print-button" id="downloadPdf" type="button"><span aria-hidden="true">↓</span> Guardar como PDF</button>
+        </div>
+        <div id="invoiceCards"></div>
+        <p class="print-hint">Al elegir “Guardar como PDF” se abrirá la ventana de impresión del navegador. Selecciona “Guardar como PDF” como destino.</p>
+      </section>
+
+      <footer class="page-footer">
+        <span class="footer-privacy">XML a PDF · Tus archivos no se envían a ningún servidor</span>
+        <span class="footer-credit">Desarrollado por <strong>Lumenware</strong></span>
+      </footer>
+    </main>
+  </body>
+</html>
