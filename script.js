@@ -88,12 +88,15 @@ function getInvoiceDocuments(xmlText) {
     throw new Error('El XML no tiene un formato válido. Revisa que hayas copiado el documento completo.');
   }
 
-  const documents = Array.from(documentXml.getElementsByTagName('*'))
-    .filter(element => localName(element) === 'Documento');
-  if (!documents.length) {
-    throw new Error('No encontramos documentos <Documento> en el XML. Asegúrate de usar un XML de factura o DTE.');
-  }
-  return documents;
+  const elements = Array.from(documentXml.getElementsByTagName('*'));
+  const documents = elements.filter(element => localName(element) === 'Documento');
+  if (documents.length) return documents;
+
+  // RespuestaDTE contiene acuses resumidos, no los elementos <Documento> de la factura.
+  const receptions = elements.filter(element => localName(element) === 'RecepcionDTE');
+  if (receptions.length) return receptions;
+
+  throw new Error('No encontramos documentos <Documento> ni comprobantes <RecepcionDTE>. Asegúrate de usar un XML de factura o una respuesta DTE.');
 }
 
 function addTotal(parent, label, value, isGrandTotal = false) {
@@ -104,7 +107,43 @@ function addTotal(parent, label, value, isGrandTotal = false) {
   parent.appendChild(line);
 }
 
+function renderReception(reception, index) {
+  const type = childText(reception, 'TipoDTE') || 'DTE';
+  const folio = childText(reception, 'Folio') || String(index + 1);
+  const date = childText(reception, 'FchEmis') || '—';
+  const total = childText(reception, 'MntTotal');
+  const receptionCode = childText(reception, 'EstadoRecepDTE');
+  const receptionGlosa = childText(reception, 'RecepDTEGlosa');
+  const card = makeElement('article', 'invoice-card');
+  const top = makeElement('div', 'invoice-top');
+  const titleBlock = makeElement('div');
+  titleBlock.appendChild(makeElement('p', 'invoice-kicker', `COMPROBANTE DE RECEPCIÓN DTE · TIPO ${type}`));
+  titleBlock.appendChild(makeElement('h3', '', `Folio ${folio}`));
+  titleBlock.appendChild(makeElement('p', 'invoice-date', `Emisión: ${date}`));
+  top.appendChild(titleBlock);
+  top.appendChild(makeElement('span', 'total-badge', money(total)));
+  card.appendChild(top);
+
+  const parties = makeElement('div', 'parties');
+  appendInfoGroup(parties, 'Emisor', [['RUT', childText(reception, 'RUTEmisor')]]);
+  appendInfoGroup(parties, 'Receptor', [
+    ['RUT', childText(reception, 'RUTRecep')],
+    ['Estado de recepción', [receptionCode, receptionGlosa].filter(Boolean).join(' · ')]
+  ]);
+  card.appendChild(parties);
+
+  const totals = makeElement('div', 'totals');
+  addTotal(totals, 'Total informado', total, true);
+  card.appendChild(totals);
+  invoiceContainer.appendChild(card);
+}
+
 function renderInvoice(documentNode, index) {
+  if (localName(documentNode) === 'RecepcionDTE') {
+    renderReception(documentNode, index);
+    return;
+  }
+
   const header = directChild(documentNode, 'Encabezado');
   const idDoc = directChild(header, 'IdDoc');
   const issuer = directChild(header, 'Emisor');
@@ -268,7 +307,11 @@ document.getElementById('generatePdf').addEventListener('click', () => {
     const documents = getInvoiceDocuments(xmlText);
     invoiceContainer.replaceChildren();
     documents.forEach(renderInvoice);
-    resultSummary.textContent = `${documents.length} ${documents.length === 1 ? 'documento encontrado' : 'documentos encontrados'} en el XML.`;
+    const isReception = documents.every(documentNode => localName(documentNode) === 'RecepcionDTE');
+    const documentLabel = isReception
+      ? (documents.length === 1 ? 'acuse de recepción DTE encontrado' : 'acuses de recepción DTE encontrados')
+      : (documents.length === 1 ? 'documento encontrado' : 'documentos encontrados');
+    resultSummary.textContent = `${documents.length} ${documentLabel} en el XML.`;
     results.hidden = false;
     results.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (error) {
