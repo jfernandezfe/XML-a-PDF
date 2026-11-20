@@ -11,6 +11,7 @@ const themeToggle = document.getElementById('themeToggle');
 const themeIcon = document.getElementById('themeIcon');
 const themeLabel = document.getElementById('themeLabel');
 const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+let uploadedXmlTexts = null;
 
 function applyTheme(theme, save = false) {
   const isDark = theme === 'dark';
@@ -138,6 +139,36 @@ function renderReception(reception, index) {
   invoiceContainer.appendChild(card);
 }
 
+function documentDateValue(documentNode) {
+  let date = childText(documentNode, 'FchEmis');
+  if (localName(documentNode) !== 'RecepcionDTE') {
+    const header = directChild(documentNode, 'Encabezado');
+    const idDoc = directChild(header, 'IdDoc');
+    date = childText(idDoc, 'FchEmis');
+  }
+
+  const isoDate = date.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const localDate = date.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  let year;
+  let month;
+  let day;
+
+  if (isoDate) {
+    [, year, month, day] = isoDate;
+  } else if (localDate) {
+    [, day, month, year] = localDate;
+  } else {
+    return Number.POSITIVE_INFINITY;
+  }
+
+  const timestamp = Date.UTC(Number(year), Number(month) - 1, Number(day));
+  const parsed = new Date(timestamp);
+  if (parsed.getUTCFullYear() !== Number(year) || parsed.getUTCMonth() !== Number(month) - 1 || parsed.getUTCDate() !== Number(day)) {
+    return Number.POSITIVE_INFINITY;
+  }
+  return timestamp;
+}
+
 function renderInvoice(documentNode, index) {
   if (localName(documentNode) === 'RecepcionDTE') {
     renderReception(documentNode, index);
@@ -231,14 +262,20 @@ function showError(message) {
   errorMessage.hidden = false;
 }
 
-function setXmlText(text, fileName = '') {
+function setXmlText(text, fileName = '', sourceTexts = null) {
   xmlInput.value = text;
+  uploadedXmlTexts = sourceTexts;
   fileNameLabel.textContent = fileName || 'Ningún archivo seleccionado';
-  inputStatus.textContent = text.trim() ? 'XML listo para convertir' : 'Esperando contenido XML';
+  inputStatus.textContent = text.trim()
+    ? sourceTexts && sourceTexts.length > 1
+      ? `XML listos para convertir (${sourceTexts.length} archivos)`
+      : 'XML listo para convertir'
+    : 'Esperando contenido XML';
   errorMessage.hidden = true;
 }
 
 xmlInput.addEventListener('input', () => {
+  uploadedXmlTexts = null;
   fileNameLabel.textContent = 'Usando contenido pegado';
   inputStatus.textContent = xmlInput.value.trim() ? 'XML listo para convertir' : 'Esperando contenido XML';
   errorMessage.hidden = true;
@@ -252,19 +289,24 @@ document.getElementById('clearInput').addEventListener('click', () => {
   invoiceContainer.replaceChildren();
 });
 
-xmlFileInput.addEventListener('change', async () => {
-  const file = xmlFileInput.files && xmlFileInput.files[0];
-  if (!file) return;
-  if (!file.name.toLowerCase().endsWith('.xml')) {
-    showError('Selecciona un archivo con extensión .xml.');
+async function loadXmlFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  if (files.some(file => !file.name.toLowerCase().endsWith('.xml'))) {
+    showError('Selecciona únicamente archivos con extensión .xml.');
     return;
   }
+
   try {
-    setXmlText(await file.text(), file.name);
+    const contents = await Promise.all(files.map(file => file.text()));
+    const label = files.length === 1 ? files[0].name : `${files.length} archivos seleccionados`;
+    setXmlText(contents.join('\n\n'), label, contents);
   } catch {
-    showError('No se pudo leer el archivo. Intenta seleccionarlo nuevamente.');
+    showError('No se pudieron leer los archivos. Intenta seleccionarlos nuevamente.');
   }
-});
+}
+
+xmlFileInput.addEventListener('change', () => loadXmlFiles(xmlFileInput.files));
 
 ['dragenter', 'dragover'].forEach(eventName => {
   dropZone.addEventListener(eventName, event => {
@@ -280,31 +322,24 @@ xmlFileInput.addEventListener('change', async () => {
   });
 });
 
-dropZone.addEventListener('drop', async event => {
-  const file = event.dataTransfer.files && event.dataTransfer.files[0];
-  if (!file) return;
-  if (!file.name.toLowerCase().endsWith('.xml')) {
-    showError('Selecciona un archivo con extensión .xml.');
-    return;
-  }
-  try {
-    xmlFileInput.value = '';
-    setXmlText(await file.text(), file.name);
-  } catch {
-    showError('No se pudo leer el archivo. Intenta cargarlo nuevamente.');
-  }
+dropZone.addEventListener('drop', event => {
+  xmlFileInput.value = '';
+  loadXmlFiles(event.dataTransfer.files);
 });
 
 document.getElementById('generatePdf').addEventListener('click', () => {
-  const xmlText = xmlInput.value.trim();
+  const xmlTexts = uploadedXmlTexts || [xmlInput.value.trim()];
   errorMessage.hidden = true;
-  if (!xmlText) {
-    showError('Pega el código XML o carga un archivo antes de generar los documentos.');
+  if (!xmlTexts.some(text => text.trim())) {
+    showError('Pega el código XML o carga uno o varios archivos antes de generar los documentos.');
     return;
   }
 
   try {
-    const documents = getInvoiceDocuments(xmlText);
+    const documents = xmlTexts.flatMap(getInvoiceDocuments)
+      .map((documentNode, index) => ({ documentNode, index, date: documentDateValue(documentNode) }))
+      .sort((a, b) => a.date - b.date || a.index - b.index)
+      .map(item => item.documentNode);
     invoiceContainer.replaceChildren();
     documents.forEach(renderInvoice);
     const isReception = documents.every(documentNode => localName(documentNode) === 'RecepcionDTE');
