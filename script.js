@@ -13,6 +13,7 @@ const themeLabel = document.getElementById('themeLabel');
 const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 let uploadedXmlTexts = null;
 
+// Aplica el tema visual y, cuando se solicita, guarda la preferencia del usuario.
 function applyTheme(theme, save = false) {
   const isDark = theme === 'dark';
   document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
@@ -37,10 +38,12 @@ try {
   // Si el almacenamiento está bloqueado, se conserva el tema claro predeterminado.
 }
 applyTheme(savedTheme);
+// Alterna entre el tema claro y el oscuro al pulsar el control de tema.
 themeToggle.addEventListener('click', () => {
   applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true);
 });
 
+// Crea un elemento HTML y configura opcionalmente su clase y texto.
 function makeElement(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -48,32 +51,38 @@ function makeElement(tag, className, text) {
   return element;
 }
 
+// Obtiene el nombre local de un nodo XML, sin prefijos de espacio de nombres.
 function localName(element) {
   return (element.localName || element.nodeName || '').split(':').pop();
 }
 
+// Busca un hijo directo cuyo nombre local coincida con el indicado.
 function directChild(parent, name) {
   if (!parent) return null;
   return Array.from(parent.children).find(child => localName(child) === name) || null;
 }
 
+// Devuelve el texto recortado de un hijo directo o una cadena vacía si no existe.
 function childText(parent, name) {
   const child = directChild(parent, name);
   return child ? child.textContent.trim() : '';
 }
 
+// Convierte una cantidad a moneda chilena y conserva valores no numéricos.
 function money(value) {
   const amount = Number(String(value || '').replace(/,/g, '').trim());
   if (!Number.isFinite(amount)) return value || '—';
   return '$' + new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 }).format(amount);
 }
 
+// Añade al listado de datos una pareja etiqueta-valor si el valor está disponible.
 function field(parent, label, value) {
   if (!value) return;
   parent.appendChild(makeElement('dt', '', label));
   parent.appendChild(makeElement('dd', '', value));
 }
 
+// Construye y añade un grupo de información con sus etiquetas y valores.
 function appendInfoGroup(parent, title, entries) {
   const group = makeElement('section', 'info-group');
   group.appendChild(makeElement('h4', '', title));
@@ -83,6 +92,7 @@ function appendInfoGroup(parent, title, entries) {
   parent.appendChild(group);
 }
 
+// Analiza el XML y obtiene sus documentos o comprobantes de recepción DTE.
 function getInvoiceDocuments(xmlText) {
   const documentXml = new DOMParser().parseFromString(xmlText, 'application/xml');
   if (documentXml.getElementsByTagName('parsererror').length) {
@@ -100,6 +110,7 @@ function getInvoiceDocuments(xmlText) {
   throw new Error('No encontramos documentos <Documento> ni comprobantes <RecepcionDTE>. Asegúrate de usar un XML de factura o una respuesta DTE.');
 }
 
+// Añade una línea de total; puede destacarse como total general.
 function addTotal(parent, label, value, isGrandTotal = false) {
   if (!value && !isGrandTotal) return;
   const line = makeElement('div', isGrandTotal ? 'total-line grand-total' : 'total-line');
@@ -108,6 +119,7 @@ function addTotal(parent, label, value, isGrandTotal = false) {
   parent.appendChild(line);
 }
 
+// Renderiza una tarjeta con la información de un comprobante de recepción DTE.
 function renderReception(reception, index) {
   const type = childText(reception, 'TipoDTE') || 'DTE';
   const folio = childText(reception, 'Folio') || String(index + 1);
@@ -139,6 +151,7 @@ function renderReception(reception, index) {
   invoiceContainer.appendChild(card);
 }
 
+// Convierte la fecha de emisión del XML a una marca de tiempo para ordenar documentos.
 function documentDateValue(documentNode) {
   let date = childText(documentNode, 'FchEmis');
   if (localName(documentNode) !== 'RecepcionDTE') {
@@ -169,6 +182,7 @@ function documentDateValue(documentNode) {
   return timestamp;
 }
 
+// Renderiza una factura o delega el renderizado si el nodo es una recepción DTE.
 function renderInvoice(documentNode, index) {
   if (localName(documentNode) === 'RecepcionDTE') {
     renderReception(documentNode, index);
@@ -257,11 +271,13 @@ function renderInvoice(documentNode, index) {
   invoiceContainer.appendChild(card);
 }
 
+// Muestra un mensaje de error en el área correspondiente de la interfaz.
 function showError(message) {
   errorMessage.textContent = message;
   errorMessage.hidden = false;
 }
 
+// Actualiza el contenido XML, el nombre de archivo y el estado visible de entrada.
 function setXmlText(text, fileName = '', sourceTexts = null) {
   xmlInput.value = text;
   uploadedXmlTexts = sourceTexts;
@@ -274,6 +290,7 @@ function setXmlText(text, fileName = '', sourceTexts = null) {
   errorMessage.hidden = true;
 }
 
+// Actualiza el estado de entrada cuando el usuario modifica o pega el XML.
 xmlInput.addEventListener('input', () => {
   uploadedXmlTexts = null;
   fileNameLabel.textContent = 'Usando contenido pegado';
@@ -281,6 +298,7 @@ xmlInput.addEventListener('input', () => {
   errorMessage.hidden = true;
 });
 
+// Limpia el contenido cargado y oculta los resultados mostrados.
 document.getElementById('clearInput').addEventListener('click', () => {
   xmlInput.value = '';
   xmlFileInput.value = '';
@@ -289,6 +307,7 @@ document.getElementById('clearInput').addEventListener('click', () => {
   invoiceContainer.replaceChildren();
 });
 
+// Valida y lee los archivos XML seleccionados o soltados en la zona de carga.
 async function loadXmlFiles(fileList) {
   const files = Array.from(fileList || []);
   if (!files.length) return;
@@ -306,8 +325,10 @@ async function loadXmlFiles(fileList) {
   }
 }
 
+// Procesa los archivos elegidos mediante el selector del sistema.
 xmlFileInput.addEventListener('change', () => loadXmlFiles(xmlFileInput.files));
 
+// Resalta la zona de carga mientras se arrastran archivos sobre ella.
 ['dragenter', 'dragover'].forEach(eventName => {
   dropZone.addEventListener(eventName, event => {
     event.preventDefault();
@@ -315,6 +336,7 @@ xmlFileInput.addEventListener('change', () => loadXmlFiles(xmlFileInput.files));
   });
 });
 
+// Quita el resaltado cuando el arrastre sale de la zona o termina en ella.
 ['dragleave', 'drop'].forEach(eventName => {
   dropZone.addEventListener(eventName, event => {
     event.preventDefault();
@@ -322,11 +344,13 @@ xmlFileInput.addEventListener('change', () => loadXmlFiles(xmlFileInput.files));
   });
 });
 
+// Lee los archivos soltados en la zona de carga.
 dropZone.addEventListener('drop', event => {
   xmlFileInput.value = '';
   loadXmlFiles(event.dataTransfer.files);
 });
 
+// Valida el contenido, ordena y muestra las facturas o comprobantes encontrados.
 document.getElementById('generatePdf').addEventListener('click', () => {
   const xmlTexts = uploadedXmlTexts || [xmlInput.value.trim()];
   errorMessage.hidden = true;
@@ -355,12 +379,14 @@ document.getElementById('generatePdf').addEventListener('click', () => {
   }
 });
 
+// Normaliza caracteres para que puedan representarse con las fuentes estándar del PDF.
 function pdfText(value) {
   return String(value || '')
     .replace(/[–—]/g, '-')
     .replace(/[^\x20-\x7E\u00A0-\u00FF]/g, '?');
 }
 
+// Escapa caracteres especiales y codifica caracteres extendidos para un texto PDF.
 function escapePdfText(value) {
   return Array.from(pdfText(value), character => {
     const code = character.charCodeAt(0);
@@ -370,6 +396,7 @@ function escapePdfText(value) {
   }).join('');
 }
 
+// Divide un texto en líneas que no superen la longitud indicada.
 function wrapPdfText(value, maxLength = 88) {
   const words = pdfText(value).split(/\s+/).filter(Boolean);
   const lines = [];
@@ -410,33 +437,40 @@ const PDF_COLORS = {
   green: [0.20, 0.48, 0.40]
 };
 
+// Serializa un color RGB como operandos decimales para los comandos PDF.
 function pdfColor(color) {
   return color.map(value => value.toFixed(3)).join(' ');
 }
 
+// Añade comandos PDF para dibujar un rectángulo relleno desde coordenadas superiores.
 function pdfRect(commands, x, top, width, height, color) {
   commands.push(`q ${pdfColor(color)} rg ${x} ${PDF_HEIGHT - top - height} ${width} ${height} re f Q`);
 }
 
+// Añade comandos PDF para dibujar el borde de un rectángulo.
 function pdfBorder(commands, x, top, width, height, color, lineWidth = 0.8) {
   commands.push(`q ${pdfColor(color)} RG ${lineWidth} w ${x} ${PDF_HEIGHT - top - height} ${width} ${height} re S Q`);
 }
 
+// Añade comandos PDF para dibujar una línea horizontal.
 function pdfRule(commands, x1, top, x2, color, lineWidth = 0.6) {
   commands.push(`q ${pdfColor(color)} RG ${lineWidth} w ${x1} ${PDF_HEIGHT - top} m ${x2} ${PDF_HEIGHT - top} l S Q`);
 }
 
+// Añade comandos PDF para dibujar texto con posición, tamaño, color y peso dados.
 function pdfDrawText(commands, x, top, value, size = 9, color = PDF_COLORS.ink, bold = false) {
   const safe = escapePdfText(value);
   commands.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${pdfColor(color)} rg ${x} ${PDF_HEIGHT - top - size} Td (${safe}) Tj ET`);
 }
 
+// Dibuja texto alineado a la derecha estimando su ancho según cantidad de caracteres.
 function pdfDrawRight(commands, right, top, value, size = 8, color = PDF_COLORS.ink, bold = false) {
   const safeValue = pdfText(value);
   const estimatedWidth = safeValue.length * size * 0.52;
   pdfDrawText(commands, right - estimatedWidth, top, safeValue, size, color, bold);
 }
 
+// Extrae de una tarjeta HTML los datos que se utilizarán al construir su PDF.
 function readPdfInvoice(card) {
   const top = card.querySelector('.invoice-top');
   const groups = Array.from(card.querySelectorAll('.info-group')).map(group => {
@@ -466,6 +500,7 @@ function readPdfInvoice(card) {
   };
 }
 
+// Crea los comandos iniciales de una página, incluida la cabecera y los datos de factura.
 function pdfStartPage(invoice, continuation = false) {
   const commands = [];
   pdfRect(commands, 0, 0, PDF_WIDTH, PDF_HEIGHT, PDF_COLORS.white);
@@ -522,6 +557,7 @@ function pdfStartPage(invoice, continuation = false) {
   return { commands, y: tableTop + 25 };
 }
 
+// Dibuja la cabecera de la tabla de productos en una página del PDF.
 function drawPdfTableHeader(commands, top) {
   pdfRect(commands, PDF_LEFT, top, PDF_TABLE_WIDTH, 24, PDF_COLORS.pale);
   let x = PDF_LEFT;
@@ -531,6 +567,7 @@ function drawPdfTableHeader(commands, top) {
   });
 }
 
+// Dibuja una fila de productos y devuelve la altura que ocupa en la página.
 function drawPdfTableRow(commands, row, top, rowIndex) {
   const values = [...row];
   while (values.length < 5) values.push('');
@@ -551,6 +588,7 @@ function drawPdfTableRow(commands, row, top, rowIndex) {
   return rowHeight;
 }
 
+// Dibuja el resumen de impuestos y el total general en el PDF.
 function drawPdfTotals(commands, totals, top) {
   const boxX = 322;
   const boxWidth = 221;
@@ -569,6 +607,7 @@ function drawPdfTotals(commands, totals, top) {
   });
 }
 
+// Genera el contenido de todas las páginas y lo empaqueta como un archivo PDF.
 function createPdfBlob() {
   const pages = [];
   invoiceContainer.querySelectorAll('.invoice-card').forEach(card => {
@@ -606,6 +645,7 @@ function createPdfBlob() {
   const boldFontId = addObject('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
   const pageIds = [];
 
+  // Registra un objeto PDF y devuelve su identificador para las referencias internas.
   pages.forEach(commands => {
     const stream = commands.join('\n');
     const contentId = addObject(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
@@ -631,6 +671,7 @@ function createPdfBlob() {
   return new Blob([pdf], { type: 'application/pdf' });
 }
 
+// Genera el PDF, inicia su descarga y libera la URL temporal del archivo.
 document.getElementById('downloadPdf').addEventListener('click', () => {
   const pdfUrl = URL.createObjectURL(createPdfBlob());
   const downloadLink = document.createElement('a');
