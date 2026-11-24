@@ -531,7 +531,11 @@ function drawPdfTableHeader(commands, top) {
   pdfRect(commands, PDF_LEFT, top, PDF_TABLE_WIDTH, 24, PDF_COLORS.pale);
   let x = PDF_LEFT;
   PDF_COL_TITLES.forEach((title, index) => {
-    pdfDrawText(commands, x + 6, top + 7, title, 7.5, PDF_COLORS.indigo, true);
+    if (index === 4 || index === 5) {
+      pdfDrawRight(commands, x + PDF_COL_WIDTHS[index] - 5, top + 7, title, 7.5, PDF_COLORS.indigo, true);
+    } else {
+      pdfDrawText(commands, x + 6, top + 7, title, 7.5, PDF_COLORS.indigo, true);
+    }
     x += PDF_COL_WIDTHS[index];
   });
 }
