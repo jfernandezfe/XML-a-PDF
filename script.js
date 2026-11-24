@@ -607,6 +607,11 @@ function createPdfBlob() {
     pages.push(current.commands);
   });
 
+  if (!pages.length) {
+    throw new Error('No hay documentos listos para exportar. Genera los documentos antes de descargar el PDF.');
+  }
+
+  const encoder = new TextEncoder();
   const objects = [];
   const addObject = content => {
     objects.push(content);
@@ -620,7 +625,7 @@ function createPdfBlob() {
 
   pages.forEach(commands => {
     const stream = commands.join('\n');
-    const contentId = addObject(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+    const contentId = addObject(`<< /Length ${encoder.encode(stream).length} >>\nstream\n${stream}\nendstream`);
     const pageId = addObject(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${PDF_WIDTH} ${PDF_HEIGHT}] /Resources << /Font << /F1 ${regularFontId} 0 R /F2 ${boldFontId} 0 R >> >> /Contents ${contentId} 0 R >>`);
     pageIds.push(pageId);
   });
@@ -631,25 +636,37 @@ function createPdfBlob() {
   let pdf = '%PDF-1.4\n';
   const offsets = [0];
   objects.forEach((object, index) => {
-    offsets.push(pdf.length);
+    offsets.push(encoder.encode(pdf).length);
     pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
   });
-  const xrefOffset = pdf.length;
+  const xrefOffset = encoder.encode(pdf).length;
   pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
   offsets.slice(1).forEach(offset => {
     pdf += `${String(offset).padStart(10, '0')} 00000 n \n`;
   });
   pdf += `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
-  return new Blob([pdf], { type: 'application/pdf' });
+  return new Blob([encoder.encode(pdf)], { type: 'application/pdf' });
 }
 
 document.getElementById('downloadPdf').addEventListener('click', () => {
-  const pdfUrl = URL.createObjectURL(createPdfBlob());
-  const downloadLink = document.createElement('a');
-  downloadLink.href = pdfUrl;
-  downloadLink.download = 'documentos-xml-a-pdf.pdf';
-  document.body.appendChild(downloadLink);
-  downloadLink.click();
-  downloadLink.remove();
-  setTimeout(() => URL.revokeObjectURL(pdfUrl), 1000);
+  let pdfUrl;
+  try {
+    pdfUrl = URL.createObjectURL(createPdfBlob());
+    const downloadLink = document.createElement('a');
+    downloadLink.href = pdfUrl;
+    downloadLink.download = 'documentos-xml-a-pdf.pdf';
+
+    if ('download' in downloadLink) {
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      downloadLink.remove();
+    } else if (!window.open(pdfUrl, '_blank')) {
+      throw new Error('El navegador bloqueó la apertura del documento. Permite las descargas o ventanas emergentes para este sitio.');
+    }
+
+    setTimeout(() => URL.revokeObjectURL(pdfUrl), 60000);
+  } catch (error) {
+    if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+    showError(error.message || 'No se pudo generar el PDF. Inténtalo nuevamente.');
+  }
 });
